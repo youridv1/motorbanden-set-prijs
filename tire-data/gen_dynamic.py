@@ -71,6 +71,26 @@ PRESETS = [
     ("Honda",    "Honda Rebel 500",    130, 90, 16, 150, 80, 16),   # 2strokegoat OE (2017-present): 130/90-16 / 150/80-16
     ("Honda",    "Honda CB125R",       110, 70, 17, 150, 60, 17),   # twotyres/MTC/2strokegoat: 110/70-17 / 150/60-17
     ("Honda",    "Honda Gold Wing",    130, 70, 18, 200, 55, 16),   # Dennis Kirk/ZigWheels: 130/70R18 / 200/55R16
+    ("Honda",    "Honda CRF300L",       80, 100, 21, 120, 80, 18),  # motorcyclespecs (2021+): 80/100-21 / 120/80-18
+    ("Honda",    "Honda CBR600RR",     120, 70, 17, 180, 55, 17),   # motorcyclespecs (2024)/twotyres: 120/70ZR17 / 180/55ZR17
+    ("Honda",    "Honda CBR1000RR-R Fireblade", 120, 70, 17, 200, 55, 17),  # motorcyclespecs (2024): 120/70-17 / 200/55-17
+    ("Honda",    "Honda CBR500R",      120, 70, 17, 160, 60, 17),   # twotyres/Dennis Kirk: 120/70-17 / 160/60-17
+    ("Honda",    "Honda NT1100",       120, 70, 17, 180, 55, 17),   # twotyres: 120/70-17 / 180/55-17
+    ("Honda",    "Honda XL750 Transalp", 90, 90, 21, 150, 70, 18),  # twotyres: 90/90-21 / 150/70-18
+    ("Honda",    "Honda X-ADV",         120, 70, 17, 160, 60, 15),  # motorcyclespecs (2025)/twotyres: 120/70-17 / 160/60-15
+    ("Honda",    "Honda CRF300 Rally",  80, 100, 21, 120, 80, 18),  # motorcyclespecs (2025): 80/100-21 / 120/80-18
+    ("Honda",    "Honda CB1000 Hornet", 120, 70, 17, 180, 55, 17),  # twotyres: 120/70-17 / 180/55-17
+    ("Honda",    "Honda CB750 Hornet",  120, 70, 17, 160, 60, 17),  # twotyres/MTC: 120/70-17 / 160/60-17
+    ("Honda",    "Honda CB500 Hornet",  120, 70, 17, 160, 60, 17),  # motorcyclespecs (2024): 120/70ZR17 / 160/60ZR17
+    ("Honda",    "Honda GB350S",        100, 90, 19, 150, 70, 17),  # motorcyclespecs (2025): 100/90-19 / 150/70-17
+    ("Honda",    "Honda Rebel 1100",    130, 70, 18, 180, 65, 16),  # motorcyclespecs (2025)/twotyres: 130/70-18 / 180/65-16
+    ("Honda",    "Honda ADV350",        120, 70, 15, 140, 70, 14),  # motorcyclespecs (2025): 120/70-15 / 140/70-14
+    ("Honda",    "Honda SH125i",        100, 80, 16, 120, 80, 16),  # motorcyclespecs (2024): 100/80-16 / 120/80-16
+    ("Honda",    "Honda Forza 750",     120, 70, 17, 160, 60, 15),  # motorcyclespecs (2025): 120/70-17 / 160/60-15
+    ("Honda",    "Honda Forza 350",     120, 70, 15, 140, 70, 14),  # motorcyclespecs (2025 prose): 120/70-15 / 140/70-14
+    ("Honda",    "Honda PCX125",        100, 80, 14, 120, 70, 14),  # twotyres (2018+): 100/80-14 / 120/70-14
+    ("Honda",    "Honda MSX125",        120, 70, 12, 130, 70, 12),  # motorcyclespecs/twotyres: 120/70-12 / 130/70-12
+    ("Honda",    "Honda CB125F",         80, 100, 18, 100, 80, 18), # motorcyclespecs: 80/100-18 / 100/80-18
     ("Yamaha",   "Yamaha MT-07",       120, 70, 17, 180, 55, 17),   # stock rear 180/55-17 (user-corrected, verified)
     ("Yamaha",   "Yamaha MT-09",       120, 70, 17, 180, 55, 17),   # Yamaha manual BS2 (2017+): 120/70ZR17 / 180/55ZR17
     ("Yamaha",   "Yamaha R1",          120, 70, 17, 190, 55, 17),   # Yamaha manual BX4: 120/70ZR17 / 190/55ZR17
