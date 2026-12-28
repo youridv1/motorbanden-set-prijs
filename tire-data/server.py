@@ -157,9 +157,9 @@ def parse_grip500_page(html):
         })
     return out
 
-# ---------------- RDT-platform shops (tirendo.nl, motorbandenmarkt.nl) ----------------
-# Both sites embed a product-impressions JSON blob in every listing page
-# (price, brand, name, variant, stock), so one parser serves both.
+# ---------------- RDT-platform shops (tirendo.nl, motorbandenmarkt.nl, autobandenmarkt.nl) ----------------
+# All three embed a product-impressions JSON blob in every listing page
+# (price, brand, name, variant, stock), so one parser serves them all.
 RDT_IMPRESSIONS = 'var impressions = ['
 RDT_VAR_RE = re.compile(r'(\d{2,3})/(\d{1,3})-?\s*(?:ZR|R)?\s*(\d{2})\s*(?:TL\s*)?\(?\s*(\d{2}[A-Z]*)')
 
@@ -179,6 +179,15 @@ RDT_SITES = {
         # most products have no href in the HTML; the site accepts
         # /product/<Brand>/<rim>/<id> built straight from the JSON
         'built_url': lambda brand, rim, pid: 'https://www.motorbandenmarkt.nl/product/' + urllib.parse.quote(brand) + '/' + rim + '/' + pid,
+        'per_page': 15, 'max_pages': 16,
+    },
+    'autobandenmarkt': {
+        # same platform as motorbandenmarkt (feedId rdnl_…), size pages under /banden/
+        'base': 'https://www.autobandenmarkt.nl/banden/',
+        'path': lambda w, ra, d: '%s-%s-%s' % (w, ra, d),            # 120-70-17
+        'link_re': re.compile(r'href="/product/(?:[^"]*/)?(?P<id>[rRdD]-\d+)"'),
+        'link_url': lambda m: 'https://www.autobandenmarkt.nl/product/' + m.group('id'),
+        'built_url': lambda brand, rim, pid: 'https://www.autobandenmarkt.nl/product/' + urllib.parse.quote(brand) + '/' + rim + '/' + pid,
         'per_page': 15, 'max_pages': 16,
     },
 }
@@ -273,10 +282,13 @@ def get_size_rdt(slug, fresh=False, shop='tirendo'):
         batch = rdt_products(html, shop)
         if not batch:
             break
+        added = 0
         for it in batch:
             u = it.get('pid') or (it['brand'], it['model'], it['price'], it['position'])
             if u not in seen:
-                seen.add(u); items.append(it)
+                seen.add(u); items.append(it); added += 1
+        if not added:
+            break          # page repeated earlier items — no more unique content
         page += 1
         time.sleep(0.3)
     items.sort(key=lambda d: d['price'])
@@ -446,7 +458,7 @@ def get_size(slug, fresh=False):
         save_disk()
         return rec
 
-SHOPS = ('bandenleader', 'grip500', 'tirendo', 'motorbandenmarkt')
+SHOPS = ('bandenleader', 'grip500', 'tirendo', 'motorbandenmarkt', 'autobandenmarkt')
 
 def get_shop_size(shop, slug, fresh=False):
     if shop in RDT_SITES:
