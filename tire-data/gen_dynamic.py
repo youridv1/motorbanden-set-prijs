@@ -188,9 +188,9 @@ html = """<!doctype html>
   label { display:block; font-weight:600; margin-bottom:var(--gap-sm); font-size:.85rem; text-transform:uppercase; letter-spacing:.04em; color:var(--soft); }
   select, input { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:6px; font-size:1rem; background:var(--card); color:var(--ink); font-family:inherit; }
   select:focus { outline:2px solid var(--orange); outline-offset:1px; }
-  .row { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--gap-md); margin-bottom:var(--gap-sm); }
-  .cols { display:grid; grid-template-columns:1fr 1fr; gap:var(--gap-lg); margin-top:var(--gap-lg); }
-  @media (max-width:760px){ .cols{grid-template-columns:1fr;} }
+  .row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--gap-md); margin-bottom:var(--gap-sm); }
+  .cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--gap-lg); margin-top:var(--gap-lg); }
+  @media (max-width:760px){ .cols{grid-template-columns:minmax(0,1fr);} }
   .btn { background:var(--orange); color:#fff; border:none; border-radius:6px; padding:10px 18px; font-size:1rem; font-weight:700; cursor:pointer; font-family:inherit; margin-top:var(--gap-lg); }
   .btn:hover { background:var(--orange-dark); }
   .btn:disabled { opacity:.55; cursor:wait; }
