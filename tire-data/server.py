@@ -157,18 +157,37 @@ def parse_grip500_page(html):
         })
     return out
 
-# ---------------- tirendo.nl ----------------
-TIRENDO_BASE = 'https://www.tirendo.nl/motor/banden/'
-TIRENDO_MAX_PAGES = 12
-TIRENDO_IMPRESSIONS = 'var impressions = ['
-TIRENDO_VAR_RE = re.compile(r'(\d{2,3})/(\d{1,3})-?\s*(?:ZR|R)?\s*(\d{2})\s*(?:TL\s*)?\(?\s*(\d{2}[A-Z]*)')
+# ---------------- RDT-platform shops (tirendo.nl, motorbandenmarkt.nl) ----------------
+# Both sites embed a product-impressions JSON blob in every listing page
+# (price, brand, name, variant, stock), so one parser serves both.
+RDT_IMPRESSIONS = 'var impressions = ['
+RDT_VAR_RE = re.compile(r'(\d{2,3})/(\d{1,3})-?\s*(?:ZR|R)?\s*(\d{2})\s*(?:TL\s*)?\(?\s*(\d{2}[A-Z]*)')
 
-TIRENDO_LINK_RE = re.compile(r'href="/([^"]+)-([rRdD]-\d+)\.html"')
+RDT_SITES = {
+    'tirendo': {
+        'base': 'https://www.tirendo.nl/motor/banden/',
+        'path': lambda w, ra, d: '%s-%s-r%s/' % (w, ra, d),          # 120-70-r17/
+        'link_re': re.compile(r'href="/(?P<slug>[^"]+)-(?P<id>[rRdD]-\d+)\.html"'),
+        'link_url': lambda m: 'https://www.tirendo.nl/' + m.group('slug') + '-' + m.group('id') + '.html',
+        'per_page': 28, 'max_pages': 12,
+    },
+    'motorbandenmarkt': {
+        'base': 'https://www.motorbandenmarkt.nl/motorbanden/',
+        'path': lambda w, ra, d: '%s-%s-%s' % (w, ra, d),            # 120-70-17
+        'link_re': re.compile(r'href="/product/(?:[^"]*/)?(?P<id>[rRdD]-\d+)"'),
+        'link_url': lambda m: 'https://www.motorbandenmarkt.nl/product/' + m.group('id'),
+        # most products have no href in the HTML; the site accepts
+        # /product/<Brand>/<rim>/<id> built straight from the JSON
+        'built_url': lambda brand, rim, pid: 'https://www.motorbandenmarkt.nl/product/' + urllib.parse.quote(brand) + '/' + rim + '/' + pid,
+        'per_page': 15, 'max_pages': 16,
+    },
+}
 
-def tirendo_products(html):
-    """Extract the embedded product-impressions JSON from a tirendo listing page."""
-    links = {m.group(2).upper(): 'https://www.tirendo.nl/' + m.group(1) + '-' + m.group(2) + '.html' for m in TIRENDO_LINK_RE.finditer(html)}
-    i = html.find(TIRENDO_IMPRESSIONS)
+def rdt_products(html, shop):
+    """Extract the embedded product-impressions JSON from an RDT listing page."""
+    cfg = RDT_SITES[shop]
+    links = {m.group('id').upper(): cfg['link_url'](m) for m in cfg['link_re'].finditer(html)}
+    i = html.find(RDT_IMPRESSIONS)
     if i < 0:
         return []
     j = html.index('[', i)
@@ -205,24 +224,33 @@ def tirendo_products(html):
             name = p.get('name', '')
             brand = p.get('brand', '') or name
             model = name[len(brand):].strip() if name.startswith(brand) else name
-            vm = TIRENDO_VAR_RE.search(p.get('variant', ''))
+            vm = RDT_VAR_RE.search(p.get('variant', ''))
             if not vm:
                 continue
             variant = p.get('variant', '')
             has_f, has_r = 'Voorwiel' in variant, 'Achterwiel' in variant
             pos = '' if (has_f and has_r) else ('Voorband' if has_f else 'Achterband' if has_r else '')
-            fb = 'https://www.tirendo.nl/motor/banden/' + vm.group(1) + '-' + vm.group(2) + '-r' + vm.group(3) + '/'
+            fb = cfg['base'] + cfg['path'](vm.group(1), vm.group(2), vm.group(3))
+            pid = p.get('id', '').upper()
+            if pid and pid in links:
+                url = links[pid]
+            elif pid and cfg.get('built_url'):
+                url = cfg['built_url'](brand, vm.group(3), pid)
+            else:
+                url = fb
             out.append({
                 'brand': brand, 'model': model or brand,
                 'width': int(vm.group(1)), 'ratio': int(vm.group(2)),
                 'diameter': int(vm.group(3)), 'speed': vm.group(4) or '',
                 'position': pos, 'price': price,
-                'url': links.get(p.get('id', '').upper(), fb), 'shop': 'tirendo',
+                'url': url, 'shop': shop,
+                'pid': pid,
             })
     return out
 
-def get_size_tirendo(slug, fresh=False):
-    key = 'tirendo:' + slug
+def get_size_rdt(slug, fresh=False, shop='tirendo'):
+    cfg = RDT_SITES[shop]
+    key = shop + ':' + slug
     now = time.time()
     with _lock:
         if not fresh and key in _mem and now - _mem[key]['t'] < TTL:
@@ -230,24 +258,23 @@ def get_size_tirendo(slug, fresh=False):
         if not fresh and key in _disk and now - _disk[key]['t'] < TTL:
             _mem[key] = _disk[key]
             return _disk[key]
-    deadline = now + 60
+    deadline = now + 90
     items, seen = [], set()
+    w, ra, d = slug.split('-')
     page = 1
-    while page <= TIRENDO_MAX_PAGES and time.time() < deadline:
-        # tirendo slugs look like 120-70-r17
-        w, ra, d = slug.split('-')
-        url = TIRENDO_BASE + w + '-' + ra + '-r' + d + '/'
+    while page <= cfg['max_pages'] and time.time() < deadline:
+        url = cfg['base'] + cfg['path'](w, ra, d)
         if page > 1:
-            url += '?pageNoFull=' + str(page) + '&itemsPerPage=28'
+            url += '?pageNoFull=' + str(page) + '&itemsPerPage=' + str(cfg['per_page'])
         try:
             html = fetch(url, timeout=25)
         except Exception:
             break
-        batch = tirendo_products(html)
+        batch = rdt_products(html, shop)
         if not batch:
             break
         for it in batch:
-            u = it['url']
+            u = it.get('pid') or (it['brand'], it['model'], it['price'], it['position'])
             if u not in seen:
                 seen.add(u); items.append(it)
         page += 1
@@ -419,11 +446,11 @@ def get_size(slug, fresh=False):
         save_disk()
         return rec
 
-SHOPS = ('bandenleader', 'grip500', 'tirendo')
+SHOPS = ('bandenleader', 'grip500', 'tirendo', 'motorbandenmarkt')
 
 def get_shop_size(shop, slug, fresh=False):
-    if shop == 'tirendo':
-        return get_size_tirendo(slug, fresh=fresh)
+    if shop in RDT_SITES:
+        return get_size_rdt(slug, fresh=fresh, shop=shop)
     if shop == 'grip500':
         return get_size_grip500(slug, fresh=fresh)
     return get_size(slug, fresh=fresh)

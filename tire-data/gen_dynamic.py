@@ -280,7 +280,7 @@ __PRESETS__
     <div class="warn">Prices are per single tyre. Each Search looks up only the size pages you need on the selected shops and caches them for 30 minutes, so the sites aren't loaded up front. Rows marked &dagger; come from a recent archive snapshot — check the shop for current prices and stock before ordering.</div>
   </main>
 </div>
-<footer>Data sources: bandenleader.nl/motor-band, grip500.nl, tirendo.nl — dynamic lookups via tire-data/server.py</footer>
+<footer>Data sources: bandenleader.nl/motor-band, grip500.nl, tirendo.nl, motorbandenmarkt.nl — dynamic lookups via tire-data/server.py</footer>
 <script>
 const DATA = __DATA__;            // bundled fallback dataset
 const PRESETS = __PRESETSJS__;
@@ -323,7 +323,7 @@ function renderTable(tableId, opts, otherKeys, otherLabel){
 let sameSetsCache=[];
 let lastFront=[], lastRear=[];
 let brandSel={};   // brand -> checkbox state (default: checked)
-const SHOPS=[{id:'bandenleader',label:'bandenleader.nl'},{id:'grip500',label:'grip500.nl'},{id:'tirendo',label:'tirendo.nl'}];
+const SHOPS=[{id:'bandenleader',label:'bandenleader.nl'},{id:'grip500',label:'grip500.nl'},{id:'tirendo',label:'tirendo.nl'},{id:'motorbandenmarkt',label:'motorbandenmarkt.nl'}];
 let shopSel={}; SHOPS.forEach(s=>shopSel[s.id]=true);   // shop -> checkbox state (default: checked)
 
 function renderShopChecks(){
