@@ -286,11 +286,11 @@ function modelKey(d){ return d.brand + '||' + d.model; }
 function renderTable(tableId, opts, otherKeys, otherLabel){
   const t=document.getElementById(tableId);
   if(!opts.length){ t.innerHTML='<tr><td class="muted">No tyres found for this size on the selected shops.</td></tr>'; return; }
-  let rows='<tr><th>Brand & model</th><th>Size</th><th>Price</th><th>Shop</th><th></th></tr>';
+  let rows='<tr><th>Brand & model</th><th>Size</th><th>Price</th><th>Shop</th></tr>';
   opts.forEach((d,i)=>{
     const match=otherKeys.has(modelKey(d));
     const cls=(i===0?'cheapest':'')+(match?' match':'');
-    rows += '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+d.brand+' '+d.model+(match?'<span class="badge">also fits '+otherLabel+'</span>':'')+'</td><td>'+sizeStr(d)+'</td><td>'+priceCell(d)+'</td><td class="muted">'+(d.shop||'bandenleader')+'</td><td><a href="'+d.url+'" target="_blank">view</a></td></tr>';
+    rows += '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+d.brand+' '+d.model+(match?'<span class="badge">also fits '+otherLabel+'</span>':'')+'</td><td>'+sizeStr(d)+'</td><td><a href="'+d.url+'" target="_blank">'+priceCell(d)+'</a></td><td class="muted">'+(d.shop||'bandenleader')+'</td></tr>';
   });
   t.innerHTML=rows;
 }
@@ -320,7 +320,7 @@ function updateHeadline(){
     } else {
       const f=lastFront[0], r=lastRear[0];
       totalEl.textContent=fmt(f.price+r.price);
-      detEl.textContent='No tyre model is available in both sizes, so this is the cheapest mixed set: '+f.brand+' '+f.model+' (front, '+fmt(f.price)+') + '+r.brand+' '+r.model+' (rear, '+fmt(r.price)+') = '+fmt(f.price+r.price)+'.';
+      detEl.innerHTML='No tyre model is available in both sizes, so this is the cheapest mixed set: '+f.brand+' '+f.model+' (front, <a href="'+f.url+'" target="_blank">'+fmt(f.price)+'</a>) + '+r.brand+' '+r.model+' (rear, <a href="'+r.url+'" target="_blank">'+fmt(r.price)+'</a>) = '+fmt(f.price+r.price)+'.';
     }
   } else {
     totalEl.textContent='—';
@@ -342,9 +342,9 @@ function renderSameModelSet(){
   if(!sorted.length){
     t.innerHTML='<tr><td class="muted">No same-model sets match the selected brands.</td></tr>';
   } else {
-    let rows='<tr><th>Brand & model</th><th>Front</th><th>Rear</th><th>Set total</th><th></th></tr>';
+    let rows='<tr><th>Brand & model</th><th>Front</th><th>Rear</th><th>Set total</th></tr>';
     sorted.forEach(s=>{
-      rows+='<tr><td>'+s.brand+' '+s.model+'</td><td>'+priceCell(s.f)+'</td><td>'+priceCell(s.r)+'</td><td><strong>'+fmt(s.total)+'</strong></td><td><a href="'+s.f.url+'" target="_blank">front</a> · <a href="'+s.r.url+'" target="_blank">rear</a></td></tr>';
+      rows+='<tr><td>'+s.brand+' '+s.model+'</td><td><a href="'+s.f.url+'" target="_blank">'+priceCell(s.f)+'</a></td><td><a href="'+s.r.url+'" target="_blank">'+priceCell(s.r)+'</a></td><td><strong>'+fmt(s.total)+'</strong></td></tr>';
     });
     t.innerHTML=rows;
   }
