@@ -174,7 +174,8 @@ html = """<!doctype html>
   header .logo .sub { color:var(--ink); font-weight:400; font-size:.95rem; margin-left:8px; }
   .layout { display:flex; gap:var(--gap-lg); max-width:1240px; margin:0 auto; padding:var(--gap-lg); align-items:flex-start; }
   aside.filters { flex:none; width:240px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:var(--gap-lg); position:sticky; top:var(--gap-lg); }
-  aside.filters h3 { margin:0 0 var(--gap-sm); font-size:1rem; font-weight:700; }
+  aside.filters summary { font-size:1rem; font-weight:700; margin:0 0 var(--gap-sm); cursor:pointer; }
+  aside.filters .group + .group { margin-top:var(--gap-lg); }
   .filter-actions { display:flex; justify-content:space-between; gap:var(--gap-sm); margin-bottom:var(--gap-md); }
   .filter-actions a { color:var(--orange); font-size:.78rem; font-weight:700; cursor:pointer; }
   .filter-actions a:hover { text-decoration:underline; }
@@ -196,6 +197,7 @@ html = """<!doctype html>
   .setprice { display:flex; align-items:baseline; gap:var(--gap-md); }
   .setprice .big { font-size:2.4rem; font-weight:800; color:var(--orange); letter-spacing:-.02em; }
   table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  .table-wrap { overflow-x:auto; }  /* wide tables scroll inside their box, never the page */
   th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
   th { font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:var(--soft); }
   tr.cheapest td { background:var(--cheapest-bg); font-weight:700; }
@@ -210,7 +212,8 @@ html = """<!doctype html>
   @media (prefers-color-scheme:dark){
     :root { --bg:#151518; --card:#1f1f24; --ink:#e9e7e5; --line:#3a3a40; --soft:#a5a29d; --green:#1fce7d; --cheapest-bg:#3d2a10; --match-bg:#12331f; }
   }
-  @media (max-width:860px){ .layout{flex-direction:column;} aside.filters{width:100%;position:static;} ul.brand-list{max-height:220px;} }
+  @media (max-width:860px){ .layout{flex-direction:column;} aside.filters{width:100%;position:static;} ul.brand-list{max-height:220px;} th,td{padding:6px 8px;} .setprice{flex-wrap:wrap;} }
+  @media (max-width:480px){ .row{grid-template-columns:1fr;} .row select{font-size:1.05rem;} }
 </style>
 </head>
 <body>
@@ -219,16 +222,20 @@ html = """<!doctype html>
 </header>
 <div class="layout">
   <aside class="filters">
-    <h3>Brand</h3>
-    <div class="filter-actions">
-      <a id="selectAll">Select all</a>
-      <a id="clearSel">Clear</a>
-    </div>
-    <ul class="brand-list" id="brandChecks"></ul>
-    <div class="muted" id="brandCount" style="font-size:.75rem;margin-top:var(--gap-sm)"></div>
-    <h3 style="margin-top:var(--gap-lg)">Shops</h3>
-    <ul class="brand-list" id="shopChecks"></ul>
-    <div class="muted" id="shopCount" style="font-size:.75rem;margin-top:var(--gap-sm)"></div>
+    <details class="group" id="brandGroup" open>
+      <summary>Brand</summary>
+      <div class="filter-actions">
+        <a id="selectAll">Select all</a>
+        <a id="clearSel">Clear</a>
+      </div>
+      <ul class="brand-list" id="brandChecks"></ul>
+      <div class="muted" id="brandCount" style="font-size:.75rem;margin-top:var(--gap-sm)"></div>
+    </details>
+    <details class="group" id="shopGroup" open>
+      <summary>Shops</summary>
+      <ul class="brand-list" id="shopChecks"></ul>
+      <div class="muted" id="shopCount" style="font-size:.75rem;margin-top:var(--gap-sm)"></div>
+    </details>
   </aside>
   <main class="content">
     <div class="card">
@@ -268,13 +275,13 @@ __PRESETS__
             <option value="desc">Sort: price high → low</option>
           </select>
         </div>
-        <table id="setTable"></table>
+        <div class="table-wrap"><table id="setTable"></table></div>
       </div>
     </div>
 
     <div class="cols">
-      <div class="card"><h3>Front tyre options</h3><table id="frontTable"></table></div>
-      <div class="card"><h3>Rear tyre options</h3><table id="rearTable"></table></div>
+      <div class="card"><h3>Front tyre options</h3><div class="table-wrap"><table id="frontTable"></table></div></div>
+      <div class="card"><h3>Rear tyre options</h3><div class="table-wrap"><table id="rearTable"></table></div></div>
     </div>
   </main>
 </div>
@@ -458,6 +465,11 @@ document.getElementById('shopChecks').addEventListener('change', e=>{
   const cb=e.target; if(cb.dataset.shop){ shopSel[cb.dataset.shop]=cb.checked; renderShopChecks(); }
 });
 document.getElementById('preset').value='0';
+// on phones, fold the brand/shop pickers away so the bike and tyre selectors are the focus
+const phoneMQ = window.matchMedia('(max-width:860px)');
+const foldFilters = () => { if (phoneMQ.matches) { document.getElementById('brandGroup').open=false; document.getElementById('shopGroup').open=false; } };
+foldFilters();
+phoneMQ.addEventListener('change', foldFilters);
 applyPreset(0);   // fills CB650R sizes and triggers the first search
 </script>
 </body>
