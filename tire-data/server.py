@@ -157,6 +157,107 @@ def parse_grip500_page(html):
         })
     return out
 
+# ---------------- tirendo.nl ----------------
+TIRENDO_BASE = 'https://www.tirendo.nl/motor/banden/'
+TIRENDO_MAX_PAGES = 12
+TIRENDO_IMPRESSIONS = 'var impressions = ['
+TIRENDO_VAR_RE = re.compile(r'(\d{2,3})/(\d{1,3})-?\s*(?:ZR|R)?\s*(\d{2})\s*(?:TL\s*)?\(?\s*(\d{2}[A-Z]*)')
+
+TIRENDO_LINK_RE = re.compile(r'href="/([^"]+)-([rRdD]-\d+)\.html"')
+
+def tirendo_products(html):
+    """Extract the embedded product-impressions JSON from a tirendo listing page."""
+    links = {m.group(2).upper(): 'https://www.tirendo.nl/' + m.group(1) + '-' + m.group(2) + '.html' for m in TIRENDO_LINK_RE.finditer(html)}
+    i = html.find(TIRENDO_IMPRESSIONS)
+    if i < 0:
+        return []
+    j = html.index('[', i)
+    depth = 0
+    in_str = False
+    esc = False
+    for k in range(j, len(html)):
+        c = html[k]
+        if in_str:
+            if esc: esc = False
+            elif c == '\\': esc = True
+            elif c == '"': in_str = False
+        elif c == '"': in_str = True
+        elif c == '[': depth += 1
+        elif c == ']':
+            depth -= 1
+            if depth == 0:
+                try:
+                    arr = json.loads(html[j:k + 1])
+                except Exception:
+                    return []
+                break
+    else:
+        return []
+    out = []
+    for entry in arr:
+        for p in entry.get('products', []):
+            try:
+                price = float(p.get('price', 0))
+            except (TypeError, ValueError):
+                continue
+            if price <= 0 or price > 2000:
+                continue
+            name = p.get('name', '')
+            brand = p.get('brand', '') or name
+            model = name[len(brand):].strip() if name.startswith(brand) else name
+            vm = TIRENDO_VAR_RE.search(p.get('variant', ''))
+            if not vm:
+                continue
+            variant = p.get('variant', '')
+            has_f, has_r = 'Voorwiel' in variant, 'Achterwiel' in variant
+            pos = '' if (has_f and has_r) else ('Voorband' if has_f else 'Achterband' if has_r else '')
+            fb = 'https://www.tirendo.nl/motor/banden/' + vm.group(1) + '-' + vm.group(2) + '-r' + vm.group(3) + '/'
+            out.append({
+                'brand': brand, 'model': model or brand,
+                'width': int(vm.group(1)), 'ratio': int(vm.group(2)),
+                'diameter': int(vm.group(3)), 'speed': vm.group(4) or '',
+                'position': pos, 'price': price,
+                'url': links.get(p.get('id', '').upper(), fb), 'shop': 'tirendo',
+            })
+    return out
+
+def get_size_tirendo(slug, fresh=False):
+    key = 'tirendo:' + slug
+    now = time.time()
+    with _lock:
+        if not fresh and key in _mem and now - _mem[key]['t'] < TTL:
+            return _mem[key]
+        if not fresh and key in _disk and now - _disk[key]['t'] < TTL:
+            _mem[key] = _disk[key]
+            return _disk[key]
+    deadline = now + 60
+    items, seen = [], set()
+    page = 1
+    while page <= TIRENDO_MAX_PAGES and time.time() < deadline:
+        # tirendo slugs look like 120-70-r17
+        w, ra, d = slug.split('-')
+        url = TIRENDO_BASE + w + '-' + ra + '-r' + d + '/'
+        if page > 1:
+            url += '?pageNoFull=' + str(page) + '&itemsPerPage=28'
+        try:
+            html = fetch(url, timeout=25)
+        except Exception:
+            break
+        batch = tirendo_products(html)
+        if not batch:
+            break
+        for it in batch:
+            u = it['url']
+            if u not in seen:
+                seen.add(u); items.append(it)
+        page += 1
+        time.sleep(0.3)
+    items.sort(key=lambda d: d['price'])
+    rec = {'t': time.time(), 'source': 'live', 'snapshot': None, 'items': items, 'captcha_wait': 0}
+    _mem[key] = rec; _disk[key] = rec
+    save_disk()
+    return rec
+
 def get_size_grip500(slug, fresh=False):
     key = 'grip500:' + slug
     now = time.time()
@@ -288,6 +389,7 @@ def fetch_size(slug):
 
 _lock = threading.Lock()
 _mem = {}
+_disk = {}
 
 def load_disk():
     global _disk
@@ -317,9 +419,11 @@ def get_size(slug, fresh=False):
         save_disk()
         return rec
 
-SHOPS = ('bandenleader', 'grip500')
+SHOPS = ('bandenleader', 'grip500', 'tirendo')
 
 def get_shop_size(shop, slug, fresh=False):
+    if shop == 'tirendo':
+        return get_size_tirendo(slug, fresh=fresh)
     if shop == 'grip500':
         return get_size_grip500(slug, fresh=fresh)
     return get_size(slug, fresh=fresh)
