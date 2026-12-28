@@ -56,7 +56,7 @@
 <body>
 <header class="main-header">
   <div class="logo">Motorbanden<span class="sub">set price calculator</span></div>
-  <p class="tagline">Set price = front tyre + rear tyre. Sizes are looked up on the shops you select below when you press Search (prices per tyre, EUR).</p>
+  <p class="tagline">Set price = front tyre + rear tyre. Sizes are looked up on the shops you select in the sidebar when you press Search (prices per tyre, EUR).</p>
 </header>
 <div class="layout">
   <aside class="filters">
@@ -67,6 +67,9 @@
     </div>
     <ul class="brand-list" id="brandChecks"></ul>
     <div class="muted" id="brandCount" style="font-size:.75rem;margin-top:8px"></div>
+    <h3 style="margin-top:16px">Shops</h3>
+    <ul class="brand-list" id="shopChecks"></ul>
+    <div class="muted" id="shopCount" style="font-size:.75rem;margin-top:8px"></div>
   </aside>
   <main class="content">
     <div class="card">
@@ -206,7 +209,6 @@
         </div>
       </div>
       <button id="searchBtn" class="btn">Search shops</button>
-      <div class="controls muted" id="shopChecks" style="margin-top:8px"></div>
       <div class="muted" id="status" style="margin-top:8px"></div>
     </div>
 
@@ -282,8 +284,9 @@ let shopSel={}; SHOPS.forEach(s=>shopSel[s.id]=true);   // shop -> checkbox stat
 
 function renderShopChecks(){
   document.getElementById('shopChecks').innerHTML =
-    '<span style="font-size:.8rem">Shops to search:</span> ' +
-    SHOPS.map(s=>'<label><input type="checkbox" data-shop="'+s.id+'"'+(shopSel[s.id]?' checked':'')+'> '+s.label+'</label>').join(' ');
+    SHOPS.map(s=>'<li><label><input type="checkbox" data-shop="'+s.id+'"'+(shopSel[s.id]?' checked':'')+'> '+s.label+'</label></li>').join('');
+  const n=SHOPS.filter(s=>shopSel[s.id]).length;
+  document.getElementById('shopCount').textContent=n+' of '+SHOPS.length+' shops selected';
 }
 
 function updateHeadline(){
