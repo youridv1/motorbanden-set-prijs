@@ -106,8 +106,88 @@ def parse_page(html):
             'width': width, 'ratio': ratio, 'diameter': dia, 'speed': speed,
             'position': pos, 'price': price,
             'url': f'https://www.bandenleader.nl/motor-band/{brand}/{model_slug}/{size_slug}-{pid}',
+            'shop': 'bandenleader',
         })
     return out
+
+# ---------------- grip500.nl ----------------
+GRIP500_BASE = 'https://www.grip500.nl/motorband/'
+GRIP500_MAX_PAGES = 20
+GRIP500_ITEM_RE = re.compile(r'<a href="(/motorband/\d{2,3}-\d{1,3}-\d{2,3}/[^"]+-gp\d+)"')
+GRIP500_NAME_RE = re.compile(r'fs-xlarge lh-sm mb-0 fw-medium ff-heading">\s*([^<]+?)\s*</p>')
+GRIP500_SIZE_RE = re.compile(r'product-list-item__dimension[^>]*>\s*<span>([^<]+)</span>')
+GRIP500_POS_RE = re.compile(r'product-specificity"\s*>\s*([^<]+?)\s*<')
+GRIP500_PRICE_RE = re.compile(r'\u20ac\s*([\d.]+)\s*,\s*<span class="cents">\s*(\d{1,2})\s*</span>')
+GRIP500_DIM_RE = re.compile(r'(\d{2,3})/(\d{1,3})\s*(?:ZR|R)?\s*(\d{2})\s*([A-Z]?\d*)')
+
+def parse_grip500_page(html):
+    starts = [m.start() for m in GRIP500_ITEM_RE.finditer(html)]
+    out = []
+    for i, s in enumerate(starts):
+        e = starts[i + 1] if i + 1 < len(starts) else len(html)
+        blk = html[s:e]
+        href = GRIP500_ITEM_RE.search(blk).group(1)
+        nm = GRIP500_NAME_RE.search(blk)
+        if not nm:
+            continue
+        name = nm.group(1).strip()
+        dm = GRIP500_SIZE_RE.search(blk)
+        if not dm:
+            continue
+        sm = GRIP500_DIM_RE.search(dm.group(1))
+        if not sm:
+            continue
+        pm = GRIP500_PRICE_RE.search(blk)
+        if not pm:
+            continue
+        price = float(pm.group(1).replace('.', '')) + int(pm.group(2)) / 100
+        if price <= 0 or price > 2000:
+            continue
+        posm = GRIP500_POS_RE.search(blk)
+        pos = posm.group(1) if posm else ''          # empty = fits front and rear
+        words = name.split(None, 1)
+        brand = words[0]
+        model = words[1] if len(words) > 1 else words[0]
+        out.append({
+            'brand': brand, 'model': model,
+            'width': int(sm.group(1)), 'ratio': int(sm.group(2)),
+            'diameter': int(sm.group(3)), 'speed': sm.group(4) or '',
+            'position': pos, 'price': price,
+            'url': 'https://www.grip500.nl' + href, 'shop': 'grip500',
+        })
+    return out
+
+def get_size_grip500(slug, fresh=False):
+    key = 'grip500:' + slug
+    now = time.time()
+    with _lock:
+        if not fresh and key in _mem and now - _mem[key]['t'] < TTL:
+            return _mem[key]
+        if not fresh and key in _disk and now - _disk[key]['t'] < TTL:
+            _mem[key] = _disk[key]
+            return _disk[key]
+    deadline = now + 60
+    items = []
+    page = 1
+    while page <= GRIP500_MAX_PAGES and time.time() < deadline:
+        url = GRIP500_BASE + slug + ('/' if page == 1 else '/?page=' + str(page))
+        try:
+            html = fetch(url, timeout=25)
+        except Exception:
+            break
+        batch = parse_grip500_page(html)
+        if not batch:
+            break
+        items.extend(batch)
+        if ('?page=' + str(page + 1)) not in html:
+            break
+        page += 1
+        time.sleep(0.3)
+    items.sort(key=lambda d: d['price'])
+    rec = {'t': time.time(), 'source': 'live', 'snapshot': None, 'items': items, 'captcha_wait': 0}
+    _mem[key] = rec; _disk[key] = rec
+    save_disk()
+    return rec
 
 def wayback_snapshot(url, tries=4):
     api = 'http://archive.org/wayback/available?url=' + urllib.parse.quote(url, safe='')
@@ -224,17 +304,25 @@ def save_disk():
 
 def get_size(slug, fresh=False):
     now = time.time()
+    key = 'bandenleader:' + slug
     with _lock:
-        if not fresh and slug in _mem and now - _mem[slug]['t'] < TTL:
-            return _mem[slug]
-        if not fresh and slug in _disk and now - _disk[slug]['t'] < TTL:
-            _mem[slug] = _disk[slug]
-            return _disk[slug]
+        if not fresh and key in _mem and now - _mem[key]['t'] < TTL:
+            return _mem[key]
+        if not fresh and key in _disk and now - _disk[key]['t'] < TTL:
+            _mem[key] = _disk[key]
+            return _disk[key]
         source, ts, items, cw = fetch_size(slug)
         rec = {'t': now, 'source': source, 'snapshot': ts, 'items': items, 'captcha_wait': cw}
-        _mem[slug] = rec; _disk[slug] = rec
+        _mem[key] = rec; _disk[key] = rec
         save_disk()
         return rec
+
+SHOPS = ('bandenleader', 'grip500')
+
+def get_shop_size(shop, slug, fresh=False):
+    if shop == 'grip500':
+        return get_size_grip500(slug, fresh=fresh)
+    return get_size(slug, fresh=fresh)
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
@@ -266,10 +354,33 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(400, json.dumps({'error': 'bad size slug'}))
                 return
             fresh = bool(qs.get('fresh'))
-            rec = get_size(slug, fresh=fresh)
+            shops = [s for s in (qs.get('shops') or ['bandenleader'])[0].split(',') if s in SHOPS]
+            if not shops:
+                shops = ['bandenleader']
+            results = {}
+            def run(shop):
+                try:
+                    results[shop] = get_shop_size(shop, slug, fresh=fresh)
+                except Exception:
+                    results[shop] = None
+            if len(shops) == 1:
+                run(shops[0])
+            else:
+                ths = [threading.Thread(target=run, args=(s,)) for s in shops]
+                for t in ths: t.start()
+                for t in ths: t.join()
+            merged = []
+            per_shop = {}
+            for shop in shops:
+                rec = results.get(shop)
+                if rec:
+                    per_shop[shop] = {'source': rec['source'], 'snapshot': rec['snapshot'],
+                                      'count': len(rec['items']), 'captcha_wait': rec.get('captcha_wait', 0)}
+                    merged.extend(rec['items'])
+            merged.sort(key=lambda d: d['price'])
             self._send(200, json.dumps({
-                'size': slug, 'source': rec['source'], 'snapshot': rec['snapshot'],
-                'items': rec['items'], 'captcha_wait': rec.get('captcha_wait', 0),
+                'size': slug, 'source': 'multi', 'shops': shops, 'per_shop': per_shop,
+                'items': merged, 'captcha_wait': 0,
                 'paused': os.path.exists(PAUSE_FILE),
             }))
             return

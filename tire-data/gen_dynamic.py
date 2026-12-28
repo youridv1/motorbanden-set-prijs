@@ -215,7 +215,7 @@ html = """<!doctype html>
 <body>
 <header class="main-header">
   <div class="logo">Motorbanden<span class="sub">set price calculator</span></div>
-  <p class="tagline">Set price = front tyre + rear tyre. Sizes are looked up on <a href="https://www.bandenleader.nl/motor-band/" target="_blank">bandenleader.nl</a> when you press Search (prices per tyre, EUR).</p>
+  <p class="tagline">Set price = front tyre + rear tyre. Sizes are looked up on the shops you select below when you press Search (prices per tyre, EUR).</p>
 </header>
 <div class="layout">
   <aside class="filters">
@@ -251,7 +251,8 @@ __PRESETS__
           <div class="muted">Width / Aspect / Diameter (inches)</div>
         </div>
       </div>
-      <button id="searchBtn" class="btn">Search bandenleader.nl</button>
+      <button id="searchBtn" class="btn">Search shops</button>
+      <div class="controls muted" id="shopChecks" style="margin-top:8px"></div>
       <div class="muted" id="status" style="margin-top:8px"></div>
     </div>
 
@@ -276,10 +277,10 @@ __PRESETS__
       <div class="card"><h3>Front tyre options</h3><table id="frontTable"></table></div>
       <div class="card"><h3>Rear tyre options</h3><table id="rearTable"></table></div>
     </div>
-    <div class="warn">Prices are per single tyre. Each Search looks up only the two size pages you need on bandenleader.nl and caches them for 30 minutes, so the site isn't loaded up front. While bandenleader.nl is unreachable or paused, rows marked &dagger; come from a recent archive snapshot — check the shop for current prices and stock before ordering.</div>
+    <div class="warn">Prices are per single tyre. Each Search looks up only the size pages you need on the selected shops and caches them for 30 minutes, so the sites aren't loaded up front. Rows marked &dagger; come from a recent archive snapshot — check the shop for current prices and stock before ordering.</div>
   </main>
 </div>
-<footer>Data source: bandenleader.nl/motor-band — dynamic lookups via tire-data/server.py</footer>
+<footer>Data sources: bandenleader.nl/motor-band, grip500.nl — dynamic lookups via tire-data/server.py</footer>
 <script>
 const DATA = __DATA__;            // bundled fallback dataset
 const PRESETS = __PRESETSJS__;
@@ -309,12 +310,12 @@ function modelKey(d){ return d.brand + '||' + d.model; }
 
 function renderTable(tableId, opts, otherKeys, otherLabel){
   const t=document.getElementById(tableId);
-  if(!opts.length){ t.innerHTML='<tr><td class="muted">No tyres found for this size on bandenleader.nl.</td></tr>'; return; }
-  let rows='<tr><th>Brand & model</th><th>Size</th><th>Price</th><th></th></tr>';
+  if(!opts.length){ t.innerHTML='<tr><td class="muted">No tyres found for this size on the selected shops.</td></tr>'; return; }
+  let rows='<tr><th>Brand & model</th><th>Size</th><th>Price</th><th>Shop</th><th></th></tr>';
   opts.forEach((d,i)=>{
     const match=otherKeys.has(modelKey(d));
     const cls=(i===0?'cheapest':'')+(match?' match':'');
-    rows += '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+d.brand+' '+d.model+(match?'<span class="badge">also fits '+otherLabel+'</span>':'')+'</td><td>'+sizeStr(d)+'</td><td>'+priceCell(d)+'</td><td><a href="'+d.url+'" target="_blank">view</a></td></tr>';
+    rows += '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+d.brand+' '+d.model+(match?'<span class="badge">also fits '+otherLabel+'</span>':'')+'</td><td>'+sizeStr(d)+'</td><td>'+priceCell(d)+'</td><td class="muted">'+(d.shop||'bandenleader')+'</td><td><a href="'+d.url+'" target="_blank">view</a></td></tr>';
   });
   t.innerHTML=rows;
 }
@@ -322,6 +323,14 @@ function renderTable(tableId, opts, otherKeys, otherLabel){
 let sameSetsCache=[];
 let lastFront=[], lastRear=[];
 let brandSel={};   // brand -> checkbox state (default: checked)
+const SHOPS=[{id:'bandenleader',label:'bandenleader.nl'},{id:'grip500',label:'grip500.nl'}];
+let shopSel={}; SHOPS.forEach(s=>shopSel[s.id]=true);   // shop -> checkbox state (default: checked)
+
+function renderShopChecks(){
+  document.getElementById('shopChecks').innerHTML =
+    '<span style="font-size:.8rem">Shops to search:</span> ' +
+    SHOPS.map(s=>'<label><input type="checkbox" data-shop="'+s.id+'"'+(shopSel[s.id]?' checked':'')+'> '+s.label+'</label>').join(' ');
+}
 
 function updateHeadline(){
   const totalEl=document.getElementById('setTotal'), detEl=document.getElementById('setDetail');
@@ -394,33 +403,40 @@ async function apiGet(path){
 let searching=false;
 async function doSearch(){
   if(searching) return;
+  const shops=SHOPS.filter(s=>shopSel[s.id]).map(s=>s.id);
+  if(!shops.length){ document.getElementById('status').textContent='Select at least one shop to search.'; return; }
   searching=true;
   const btn=document.getElementById('searchBtn');
   const fw=+document.getElementById('fw').value, fr=+document.getElementById('fr').value, fd=+document.getElementById('fd').value;
   const rw=+document.getElementById('rw').value, rr=+document.getElementById('rr').value, rd=+document.getElementById('rd').value;
   btn.disabled=true;
-  document.getElementById('status').textContent='Looking up bandenleader.nl for '+fw+'/'+fr+'-'+fd+' and '+rw+'/'+rr+'-'+rd+'\\u2026';
+  document.getElementById('status').textContent='Looking up '+fw+'/'+fr+'-'+fd+' and '+rw+'/'+rr+'-'+rd+' on '+shops.length+' shop(s)\\u2026';
   document.getElementById('srcNote').textContent='';
+  const q='?shops='+shops.join(',');
   const [f, r] = await Promise.all([
-    apiGet('/api/size/'+fw+'-'+fr+'-'+fd).catch(()=>null),
-    apiGet('/api/size/'+rw+'-'+rr+'-'+rd).catch(()=>null),
+    apiGet('/api/size/'+fw+'-'+fr+'-'+fd+q).catch(()=>null),
+    apiGet('/api/size/'+rw+'-'+rr+'-'+rd+q).catch(()=>null),
   ]);
   btn.disabled=false; searching=false;
   const notes=[];
   const prep=(res,w,ra,di,label)=>{
-    if(res && Array.isArray(res.items) && res.items.length){
-      const items=res.items.filter(x=>x.width==w&&x.ratio==ra&&x.diameter==di).sort((a,b)=>a.price-b.price);
-      if(res.source==='archive') items.forEach(x=>x.src='archive');
-      const how=res.source==='live' ? 'bandenleader.nl (live)'
-        : res.snapshot ? 'bandenleader.nl archive snapshot '+dateStr(res.snapshot)
-        : 'bandenleader.nl archive';
-      const extra=res.paused ? ' \\u2014 live lookups paused while the site block cools down'
-        : res.captcha_wait ? ' \\u2014 waited '+res.captcha_wait+'s for the captcha' : '';
-      notes.push(label+': '+how+extra);
-      return items;
+    if(!res){
+      notes.push(label+': bundled offline dataset (lookup failed)');
+      return DATA.filter(x=>x.width==w&&x.ratio==ra&&x.diameter==di).sort((a,b)=>a.price-b.price);
     }
-    notes.push(label+': bundled offline dataset (lookup failed)');
-    return DATA.filter(x=>x.width==w&&x.ratio==ra&&x.diameter==di).sort((a,b)=>a.price-b.price);
+    const items=[];
+    for(const s of res.shops){
+      const ps=res.per_shop[s];
+      if(!ps){ notes.push(label+' '+s+': lookup failed'); continue; }
+      const si=res.items.filter(x=>x.shop===s&&x.width==w&&x.ratio==ra&&x.diameter==di);
+      if(ps.source==='archive') si.forEach(x=>x.src='archive');
+      const how=ps.source==='live' ? s+' (live)' : s+' archive'+(ps.snapshot?' '+dateStr(ps.snapshot):'');
+      notes.push(label+' '+how+': '+si.length+' tyres'+(ps.captcha_wait?' (waited '+ps.captcha_wait+'s for captcha)':''));
+      items.push(...si);
+    }
+    items.sort((a,b)=>a.price-b.price);
+    if(!items.length) notes.push(label+': no tyres found on '+res.shops.join(', '));
+    return items;
   };
   const front=prep(f,fw,fr,fd,'Front'), rear=prep(r,rw,rr,rd,'Rear');
   document.getElementById('status').textContent='';
@@ -449,6 +465,10 @@ document.getElementById('selectAll').addEventListener('click', ()=>{ Object.keys
 document.getElementById('clearSel').addEventListener('click', ()=>{ Object.keys(brandSel).forEach(b=>brandSel[b]=false); renderSameModelSet(); });
 document.getElementById('preset').addEventListener('change', e=>applyPreset(+e.target.value));
 document.getElementById('searchBtn').addEventListener('click', doSearch);
+renderShopChecks();
+document.getElementById('shopChecks').addEventListener('change', e=>{
+  const cb=e.target; if(cb.dataset.shop){ shopSel[cb.dataset.shop]=cb.checked; renderShopChecks(); }
+});
 document.getElementById('preset').value='0';
 applyPreset(0);   // fills CB650R sizes and triggers the first search
 </script>
