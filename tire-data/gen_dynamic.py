@@ -164,17 +164,18 @@ html = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Motor Tyre Set Price Calculator</title>
 <style>
-  /* bandenleader.nl-inspired theme: white header, orange accents, soft gray surfaces */
-  :root { --orange:#fb8c00; --orange-dark:#f46f1f; --ink:#413f3c; --bg:#f8f6f7; --card:#fff; --line:#e6e6e6; --green:#00a650; --soft:#6d6a66; }
+  /* bandenleader.nl-inspired theme: white header, orange accents, soft gray surfaces.
+     Spacing scale: 8px (label/text ↔ control), 12px (control ↔ control), 16px (sections/cards). */
+  :root { --orange:#fb8c00; --orange-dark:#f46f1f; --ink:#413f3c; --bg:#f8f6f7; --card:#fff; --line:#e6e6e6; --green:#00a650; --soft:#6d6a66; --gap-sm:8px; --gap-md:12px; --gap-lg:16px; --cheapest-bg:#fff6e8; --match-bg:#f2fbf5; }
   * { box-sizing:border-box; }
   body { font-family:'Human',Arial,Helvetica,sans-serif; margin:0; background:var(--bg); color:var(--ink); }
-  header.main-header { background:#fff; border-bottom:1px solid var(--line); padding:16px 24px; display:flex; flex-wrap:wrap; align-items:baseline; gap:14px; }
+  header.main-header { background:var(--card); border-bottom:1px solid var(--line); padding:16px 24px; display:flex; flex-wrap:wrap; align-items:baseline; gap:14px; }
   header .logo { color:var(--orange); font-weight:800; font-size:1.4rem; letter-spacing:-.02em; }
   header .logo .sub { color:var(--ink); font-weight:400; font-size:.95rem; margin-left:8px; }
-  .layout { display:flex; gap:14px; max-width:1240px; margin:0 auto; padding:14px; align-items:flex-start; }
-  aside.filters { flex:none; width:240px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; position:sticky; top:14px; }
-  aside.filters h3 { margin:0 0 8px; font-size:1rem; font-weight:700; }
-  .filter-actions { display:flex; justify-content:space-between; gap:8px; margin-bottom:10px; }
+  .layout { display:flex; gap:var(--gap-lg); max-width:1240px; margin:0 auto; padding:var(--gap-lg); align-items:flex-start; }
+  aside.filters { flex:none; width:240px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:var(--gap-lg); position:sticky; top:var(--gap-lg); }
+  aside.filters h3 { margin:0 0 var(--gap-sm); font-size:1rem; font-weight:700; }
+  .filter-actions { display:flex; justify-content:space-between; gap:var(--gap-sm); margin-bottom:var(--gap-md); }
   .filter-actions a { color:var(--orange); font-size:.78rem; font-weight:700; cursor:pointer; }
   .filter-actions a:hover { text-decoration:underline; }
   ul.brand-list { list-style:none; margin:0; padding:0; max-height:58vh; overflow:auto; }
@@ -182,29 +183,33 @@ html = """<!doctype html>
   ul.brand-list label { display:flex; align-items:center; gap:8px; font-size:.85rem; cursor:pointer; text-transform:none; letter-spacing:0; font-weight:400; color:var(--ink); margin:0; }
   ul.brand-list input[type=checkbox] { width:15px; height:15px; accent-color:var(--orange); margin:0; }
   main.content { flex:1; min-width:0; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:18px; margin-bottom:14px; }
-  label { display:block; font-weight:600; margin-bottom:6px; font-size:.85rem; text-transform:uppercase; letter-spacing:.04em; color:var(--soft); }
-  select, input { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:6px; font-size:1rem; background:#fff; color:var(--ink); font-family:inherit; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:var(--gap-lg); margin-bottom:var(--gap-lg); }
+  label { display:block; font-weight:600; margin-bottom:var(--gap-sm); font-size:.85rem; text-transform:uppercase; letter-spacing:.04em; color:var(--soft); }
+  select, input { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:6px; font-size:1rem; background:var(--card); color:var(--ink); font-family:inherit; }
   select:focus { outline:2px solid var(--orange); outline-offset:1px; }
-  .row { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
-  .cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .row { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--gap-md); margin-bottom:var(--gap-sm); }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:var(--gap-lg); margin-top:var(--gap-lg); }
   @media (max-width:760px){ .cols{grid-template-columns:1fr;} }
-  .btn { background:var(--orange); color:#fff; border:none; border-radius:6px; padding:10px 18px; font-size:1rem; font-weight:700; cursor:pointer; font-family:inherit; }
+  .btn { background:var(--orange); color:#fff; border:none; border-radius:6px; padding:10px 18px; font-size:1rem; font-weight:700; cursor:pointer; font-family:inherit; margin-top:var(--gap-lg); }
   .btn:hover { background:var(--orange-dark); }
   .btn:disabled { opacity:.55; cursor:wait; }
-  .setprice { display:flex; align-items:baseline; gap:10px; }
+  .setprice { display:flex; align-items:baseline; gap:var(--gap-md); }
   .setprice .big { font-size:2.4rem; font-weight:800; color:var(--orange); letter-spacing:-.02em; }
   table { width:100%; border-collapse:collapse; font-size:.9rem; }
   th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
   th { font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:var(--soft); }
-  tr.cheapest td { background:#fff6e8; font-weight:700; }
-  tr.match td { background:#f2fbf5; }
-  .badge { display:inline-block; background:var(--green); color:#fff; border-radius:4px; padding:2px 7px; font-size:.72rem; font-weight:700; margin-left:6px; }
-  .controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:10px; }
+  tr.cheapest td { background:var(--cheapest-bg); font-weight:700; }
+  tr.match td { background:var(--match-bg); }
+  .badge { display:inline-block; background:var(--green); color:#fff; border-radius:4px; padding:2px 7px; font-size:.72rem; font-weight:700; margin-left:var(--gap-sm); }
+  .controls { display:flex; flex-wrap:wrap; gap:var(--gap-md); align-items:center; margin-bottom:var(--gap-md); }
   .controls select { width:auto; }
   a { color:var(--orange); text-decoration:none; font-weight:600; }
   a:hover { text-decoration:underline; }
   .muted { color:var(--soft); }
+  /* dark mode: follows the OS/browser setting automatically */
+  @media (prefers-color-scheme:dark){
+    :root { --bg:#151518; --card:#1f1f24; --ink:#e9e7e5; --line:#3a3a40; --soft:#a5a29d; --green:#1fce7d; --cheapest-bg:#3d2a10; --match-bg:#12331f; }
+  }
   @media (max-width:860px){ .layout{flex-direction:column;} aside.filters{width:100%;position:static;} ul.brand-list{max-height:220px;} }
 </style>
 </head>
@@ -220,10 +225,10 @@ html = """<!doctype html>
       <a id="clearSel">Clear</a>
     </div>
     <ul class="brand-list" id="brandChecks"></ul>
-    <div class="muted" id="brandCount" style="font-size:.75rem;margin-top:8px"></div>
-    <h3 style="margin-top:16px">Shops</h3>
+    <div class="muted" id="brandCount" style="font-size:.75rem;margin-top:var(--gap-sm)"></div>
+    <h3 style="margin-top:var(--gap-lg)">Shops</h3>
     <ul class="brand-list" id="shopChecks"></ul>
-    <div class="muted" id="shopCount" style="font-size:.75rem;margin-top:8px"></div>
+    <div class="muted" id="shopCount" style="font-size:.75rem;margin-top:var(--gap-sm)"></div>
   </aside>
   <main class="content">
     <div class="card">
@@ -249,14 +254,14 @@ __PRESETS__
         </div>
       </div>
       <button id="searchBtn" class="btn">Search shops</button>
-      <div class="muted" id="status" style="margin-top:8px"></div>
+      <div class="muted" id="status" style="margin-top:var(--gap-sm)"></div>
     </div>
 
     <div class="card" id="results">
       <div class="setprice"><span>Set price:</span><span class="big" id="setTotal">—</span></div>
       <p class="muted" id="setDetail">Press Search to look up prices.</p>
       <div id="sameModelBox">
-        <label style="margin-top:10px">All same-model sets</label>
+        <label style="margin-top:var(--gap-lg)">All same-model sets</label>
         <div class="controls">
           <select id="setSort">
             <option value="asc">Sort: price low → high</option>
