@@ -171,8 +171,6 @@ html = """<!doctype html>
   header.main-header { background:#fff; border-bottom:1px solid var(--line); padding:16px 24px; display:flex; flex-wrap:wrap; align-items:baseline; gap:14px; }
   header .logo { color:var(--orange); font-weight:800; font-size:1.4rem; letter-spacing:-.02em; }
   header .logo .sub { color:var(--ink); font-weight:400; font-size:.95rem; margin-left:8px; }
-  header .tagline { font-size:.85rem; color:var(--soft); margin:0; }
-  header .tagline a { color:var(--orange); }
   .layout { display:flex; gap:14px; max-width:1240px; margin:0 auto; padding:14px; align-items:flex-start; }
   aside.filters { flex:none; width:240px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; position:sticky; top:14px; }
   aside.filters h3 { margin:0 0 8px; font-size:1rem; font-weight:700; }
@@ -207,15 +205,12 @@ html = """<!doctype html>
   a { color:var(--orange); text-decoration:none; font-weight:600; }
   a:hover { text-decoration:underline; }
   .muted { color:var(--soft); }
-  .warn { background:#fff; border:1px dashed var(--line); border-radius:8px; padding:12px 14px; font-size:.85rem; color:var(--soft); }
-  footer { text-align:center; padding:18px; font-size:.8rem; color:var(--soft); }
   @media (max-width:860px){ .layout{flex-direction:column;} aside.filters{width:100%;position:static;} ul.brand-list{max-height:220px;} }
 </style>
 </head>
 <body>
 <header class="main-header">
   <div class="logo">Motorbanden<span class="sub">set price calculator</span></div>
-  <p class="tagline">Set price = front tyre + rear tyre. Sizes are looked up on the shops you select in the sidebar when you press Search (prices per tyre, EUR).</p>
 </header>
 <div class="layout">
   <aside class="filters">
@@ -237,7 +232,6 @@ html = """<!doctype html>
         <option value="-1">Custom</option>
 __PRESETS__
       </select>
-      <div class="muted">Sizes below update automatically; you can still tweak them by hand.</div>
       <div class="cols">
         <div>
           <label>Front tyre</label>
@@ -268,9 +262,7 @@ __PRESETS__
             <option value="asc">Sort: price low → high</option>
             <option value="desc">Sort: price high → low</option>
           </select>
-          <span class="muted" style="font-size:.8rem">Filter brands in the list on the left.</span>
         </div>
-        <div class="muted" id="srcNote"></div>
         <table id="setTable"></table>
       </div>
     </div>
@@ -279,19 +271,14 @@ __PRESETS__
       <div class="card"><h3>Front tyre options</h3><table id="frontTable"></table></div>
       <div class="card"><h3>Rear tyre options</h3><table id="rearTable"></table></div>
     </div>
-    <div class="warn">Prices are per single tyre. Each Search looks up only the size pages you need on the selected shops and caches them for 30 minutes, so the sites aren't loaded up front. Rows marked &dagger; come from a recent archive snapshot — check the shop for current prices and stock before ordering.</div>
   </main>
 </div>
-<footer>Data sources: bandenleader.nl/motor-band, grip500.nl, tirendo.nl, motorbandenmarkt.nl, autobandenmarkt.nl — dynamic lookups via tire-data/server.py</footer>
 <script>
 const DATA = __DATA__;            // bundled fallback dataset
 const PRESETS = __PRESETSJS__;
 
 const fmt = v => '\\u20ac' + v.toFixed(2).replace('.', ',');
-const priceCell = d => fmt(d.price) + (d.src === 'archive' ? ' <span class="muted">&dagger;</span>' : '');
-const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const dateStr = ts => (+ts.slice(6,8)) + ' ' + MONTHS[+ts.slice(4,6)-1] + ' ' + ts.slice(0,4);
-
+const priceCell = d => fmt(d.price);
 function uniqSorted(vals){ const s=[...new Set(vals)]; return s.sort((a,b)=>a-b); }
 
 function fillSelect(id, vals){
@@ -327,10 +314,11 @@ let lastFront=[], lastRear=[];
 let brandSel={};   // brand -> checkbox state (default: checked)
 const SHOPS=[{id:'bandenleader',label:'bandenleader.nl'},{id:'grip500',label:'grip500.nl'},{id:'tirendo',label:'tirendo.nl'},{id:'motorbandenmarkt',label:'motorbandenmarkt.nl'},{id:'autobandenmarkt',label:'autobandenmarkt.nl'}];
 let shopSel={}; SHOPS.forEach(s=>shopSel[s.id]=true);   // shop -> checkbox state (default: checked)
+let shopNote={};                                        // shop -> 'archive'/'offline' when the last lookup wasn't live
 
 function renderShopChecks(){
   document.getElementById('shopChecks').innerHTML =
-    SHOPS.map(s=>'<li><label><input type="checkbox" data-shop="'+s.id+'"'+(shopSel[s.id]?' checked':'')+'> '+s.label+'</label></li>').join('');
+    SHOPS.map(s=>'<li><label><input type="checkbox" data-shop="'+s.id+'"'+(shopSel[s.id]?' checked':'')+'> '+s.label+(shopNote[s.id]?' <span class="muted">('+shopNote[s.id]+')</span>':'')+'</label></li>').join('');
   const n=SHOPS.filter(s=>shopSel[s.id]).length;
   document.getElementById('shopCount').textContent=n+' of '+SHOPS.length+' shops selected';
 }
@@ -414,36 +402,31 @@ async function doSearch(){
   const rw=+document.getElementById('rw').value, rr=+document.getElementById('rr').value, rd=+document.getElementById('rd').value;
   btn.disabled=true;
   document.getElementById('status').textContent='Looking up '+fw+'/'+fr+'-'+fd+' and '+rw+'/'+rr+'-'+rd+' on '+shops.length+' shop(s)\\u2026';
-  document.getElementById('srcNote').textContent='';
+  shops.forEach(id=>shopNote[id]='');
   const q='?shops='+shops.join(',');
   const [f, r] = await Promise.all([
     apiGet('/api/size/'+fw+'-'+fr+'-'+fd+q).catch(()=>null),
     apiGet('/api/size/'+rw+'-'+rr+'-'+rd+q).catch(()=>null),
   ]);
   btn.disabled=false; searching=false;
-  const notes=[];
-  const prep=(res,w,ra,di,label)=>{
+  const prep=(res,w,ra,di)=>{
     if(!res){
-      notes.push(label+': bundled offline dataset (lookup failed)');
+      shops.forEach(id=>shopNote[id]='offline');
       return DATA.filter(x=>x.width==w&&x.ratio==ra&&x.diameter==di).sort((a,b)=>a.price-b.price);
     }
     const items=[];
     for(const s of res.shops){
       const ps=res.per_shop[s];
-      if(!ps){ notes.push(label+' '+s+': lookup failed'); continue; }
-      const si=res.items.filter(x=>x.shop===s&&x.width==w&&x.ratio==ra&&x.diameter==di);
-      if(ps.source==='archive') si.forEach(x=>x.src='archive');
-      const how=ps.source==='live' ? s+' (live)' : s+' archive'+(ps.snapshot?' '+dateStr(ps.snapshot):'');
-      notes.push(label+' '+how+': '+si.length+' tyres'+(ps.captcha_wait?' (waited '+ps.captcha_wait+'s for captcha)':''));
-      items.push(...si);
+      if(!ps){ shopNote[s]='offline'; continue; }
+      if(ps.source!=='live') shopNote[s]='archive';
+      items.push(...res.items.filter(x=>x.shop===s&&x.width==w&&x.ratio==ra&&x.diameter==di));
     }
     items.sort((a,b)=>a.price-b.price);
-    if(!items.length) notes.push(label+': no tyres found on '+res.shops.join(', '));
     return items;
   };
-  const front=prep(f,fw,fr,fd,'Front'), rear=prep(r,rw,rr,rd,'Rear');
+  const front=prep(f,fw,fr,fd), rear=prep(r,rw,rr,rd);
   document.getElementById('status').textContent='';
-  document.getElementById('srcNote').textContent=notes.join(' \\u00b7 ');
+  renderShopChecks();
   renderAll(front, rear);
 }
 
@@ -457,9 +440,6 @@ function applyPreset(i){
 
 fillSelect('fw', allWidths()); fillSelect('fr', allRatios()); fillSelect('fd', allDiams());
 fillSelect('rw', allWidths()); fillSelect('rr', allRatios()); fillSelect('rd', allDiams());
-['fw','fr','fd','rw','rr','rd'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{
-  document.getElementById('status').textContent='Sizes changed \\u2014 press Search to update results.';
-}));
 document.getElementById('setSort').addEventListener('change', renderSameModelSet);
 document.getElementById('brandChecks').addEventListener('change', e=>{
   const cb=e.target; if(cb.dataset.brand){ brandSel[cb.dataset.brand]=cb.checked; renderSameModelSet(); }
