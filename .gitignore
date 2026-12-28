@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+tire-data/size-cache.json
+tire-data/*.log
+tire-data/PAUSE_LIVE
