@@ -6,6 +6,14 @@ preset's front/rear tyre size is looked up live on bandenleader.nl through a
 small local Python server, with an offline fallback so the page also works
 without the server.
 
+## Screenshot
+
+![Motorbanden — set price calculator](screenshot.png)
+
+*The site in dark mode: a CB650R preset, live set price (€146,90) and the
+same-model set table. The front and rear prices link straight to the shop
+listing.*
+
 ## Requirements
 
 - Python 3 (no third-party packages — everything uses the standard library)
